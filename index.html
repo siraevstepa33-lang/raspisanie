@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Расписание 9Г</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Unbounded:wght@600;700&display=swap">
+<style>
+:root{--bg:#000;--card:#0c0c0c;--ink:#fff;--mute:#8c8c8c;--line:#2b2b2b;color-scheme:dark;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:#000}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;line-height:1.4}
+main{max-width:480px;margin:0 auto;padding:18px 16px 28px}
+h1{font-family:"Unbounded","Manrope",system-ui,sans-serif;font-size:1.6rem;font-weight:700;margin:6px 0 16px;letter-spacing:-.02em}
+#now{background:#fff;color:#000;border-radius:22px;padding:20px;margin-bottom:16px}
+#now .t{font-size:.9rem;font-weight:600;color:#555;margin:0 0 6px}
+#now .s{font-family:"Unbounded","Manrope",system-ui,sans-serif;font-size:1.45rem;font-weight:700;margin:0;line-height:1.25;letter-spacing:-.01em}
+#now .m{margin:8px 0 0;font-size:1rem;font-weight:600;color:#222}
+#bar{height:6px;border-radius:3px;background:#d4d4d4;margin-top:16px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#000;transition:width .6s}
+nav{display:flex;gap:6px;margin-bottom:14px}
+nav button{flex:1;padding:11px 0;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:12px;font:inherit;font-weight:700;cursor:pointer}
+nav button.sel{background:#fff;border-color:#fff;color:#000}
+nav button.today:not(.sel){border-color:#fff}
+nav button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+li.cur{background:#fff;color:#000;border-color:#fff}
+li.cur .tm,li.cur .room small{color:#555}
+li.done{opacity:.4}
+.n{font-family:"Unbounded","Manrope",system-ui,sans-serif;font-weight:700;font-size:1.05rem;text-align:center}
+.subj{font-weight:700}
+.tm{font-size:.85rem;color:var(--mute)}
+.room{font-weight:700;text-align:right;font-size:.95rem}
+.room small{display:block;font-weight:400;color:var(--mute);font-size:.75rem}
+footer{margin-top:14px;font-size:.75rem;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Расписание 9Г</h1>
+<section id="now" aria-live="polite"><p class="t" id="nt"></p><p class="s" id="ns"></p><p class="m" id="nm"></p><div id="bar"><i></i></div></section>
+<nav id="tabs" aria-label="День недели"></nav>
+<ol id="list"></ol>
+<footer>Время — по Крыму. Пн и чт: в 8:00 классный час (30 мин), затем уроки по 35 мин. Перемены по 10 мин.</footer>
+</main>
+<script>
+var DAYS=["Пн","Вт","Ср","Чт","Пт"];
+var FULL=["Понедельник","Вторник","Среда","Четверг","Пятница"];
+var S={
+0:[["Классный час",""],["Физика","24"],["География","23"],["История","8"],["Физкультура",""],["Русский язык","12"],["Английский","Н — 22 · Г — 15"],["Математика","20"]],
+1:[["Русский язык","12"],["Русский язык","12"],["Биология","9"],["История","8"],["Английский","Н — 24 · Г — 25"]],
+2:[["Русский язык","12"],["Русский язык","12"],["Физкультура",""],["Труд",""],["Физика","21"],["Математика","20"],["Математика","20"]],
+3:[["Классный час",""],["Биология","9"],["География","23"],["ОБЗР","21"],["Русский язык","12"],["Химия","17"],["Математика","20"],["Математика","20"]],
+4:[["Химия","17"],["Физика","24"],["Севаст. труд",""],["Информатика / Англ.","Г — 25"],["Информатика / Англ.","Н — 24"],["История","8"],["Математика","20"]]};
+// начало и конец уроков в минутах от полуночи
+function bells(d){var out=[],t=480;for(var i=0;i<8;i++){var len=(i===0&&(d===0||d===3))?30:35;out.push([t,t+len]);t+=len+10}return out}
+function hm(m){var h=Math.floor(m/60),x=m%60;return h+":"+(x<10?"0":"")+x}
+function nowInfo(){var p=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Simferopol",weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date()),o={};
+p.forEach(function(x){o[x.type]=x.value});
+var wd={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6}[o.weekday];
+return{wd:wd,min:(+o.hour)*60+(+o.minute)+(+o.second)/60}}
+var sel=null,tabs=document.getElementById("tabs");
+DAYS.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.setAttribute("aria-label",FULL[i]);b.onclick=function(){sel=i;render()};tabs.appendChild(b)});
+function esc(s){return s.replace(/[&<>]/g,"")}
+function render(){
+var ni=nowInfo(),wd=ni.wd,m=ni.min,school=wd<5;
+var shown=sel===null?(school&&m<14*60?wd:(wd<4?wd+1:0)):sel;
+if(sel===null&&!school)shown=0;
+Array.prototype.forEach.call(tabs.children,function(b,i){b.className=(i===shown?"sel ":"")+(i===wd?"today":"")});
+var bl=bells(shown),cur=-1;
+if(shown===wd&&school)for(var i=0;i<S[shown].length;i++){if(m>=bl[i][0]&&m<bl[i][1])cur=i}
+var html="";
+S[shown].forEach(function(l,i){
+var done=(shown===wd&&school&&m>=bl[i][1]);
+html+='<li class="'+(i===cur?"cur ":"")+(done?"done":"")+'"><span class="n">'+(i+((shown===0||shown===3)?0:1))+'</span><div><div class="subj">'+esc(l[0])+'</div><div class="tm">'+hm(bl[i][0])+"–"+hm(bl[i][1])+'</div></div><div class="room">'+(l[1]?esc(l[1]):"")+(l[1]&&l[1].length<4?"<small>каб.</small>":"")+"</div></li>"});
+document.getElementById("list").innerHTML=html;
+// карточка «сейчас»
+var nt=document.getElementById("nt"),ns=document.getElementById("ns"),nm=document.getElementById("nm"),bar=document.querySelector("#bar i"),pct=0;
+if(!school){nt.textContent="Сегодня выходной";ns.textContent="Уроки в понедельник";nm.textContent="Начало в 8:00, "+S[0][0][0]}
+else{var tl=S[wd],b=bells(wd),last=tl.length-1;
+if(m<b[0][0]){nt.textContent=FULL[wd];ns.textContent="Начало в 8:00";nm.textContent="Первый урок: "+tl[0][0]}
+else if(m>=b[last][1]){nt.textContent=FULL[wd];ns.textContent="Уроки закончились";nm.textContent="Завтра: "+(wd<4?FULL[wd+1]:"понедельник")}
+else{var c=-1;for(var i=0;i<=last;i++)if(m>=b[i][0]&&m<b[i][1])c=i;
+if(c>=0){var left=Math.ceil(b[c][1]-m);nt.textContent=(c+((wd===0||wd===3)?0:1))+" урок";ns.textContent=tl[c][0];nm.textContent="Осталось "+left+" мин"+(tl[c][1]?" · каб. "+tl[c][1]:"");pct=(m-b[c][0])/(b[c][1]-b[c][0])*100}
+else{var nx=0;for(var i=0;i<=last;i++)if(m<b[i][0]){nx=i;break}
+nt.textContent="Перемена";ns.textContent="До урока "+Math.ceil(b[nx][0]-m)+" мин";nm.textContent=(nx+((wd===0||wd===3)?0:1))+" урок: "+tl[nx][0]+(tl[nx][1]?" · каб. "+tl[nx][1]:"");pct=(m-b[nx-1][1])/(b[nx][0]-b[nx-1][1])*100}}}
+bar.style.width=Math.max(0,Math.min(100,pct))+"%"}
+render();setInterval(render,20000);
+</script>
+</body>
+</html>
